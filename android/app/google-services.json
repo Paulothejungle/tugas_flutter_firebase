@@ -1,0 +1,82 @@
+{
+  "project_info": {
+    "project_number": "935595200372",
+    "project_id": "flutter-project-malam-e3735",
+    "storage_bucket": "flutter-project-malam-e3735.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:935595200372:android:c7ccc08e37256aae48e621",
+        "android_client_info": {
+          "package_name": "com.example.flutter_firebase"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "935595200372-5mlg4qnhe0khv3fbkn2nueequtlvehf5.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDjWtHQeAKkFG3o4Rv1TDdKKZVRQXUb6rY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "935595200372-5mlg4qnhe0khv3fbkn2nueequtlvehf5.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "935595200372-bcqljsdj7sph51hj7fvjqd9b8i6f35s7.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.example.flutterFirebase"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:935595200372:android:f84a1ddc1ba454b348e621",
+        "android_client_info": {
+          "package_name": "com.example.latihan_firebase"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "935595200372-5mlg4qnhe0khv3fbkn2nueequtlvehf5.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDjWtHQeAKkFG3o4Rv1TDdKKZVRQXUb6rY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "935595200372-5mlg4qnhe0khv3fbkn2nueequtlvehf5.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "935595200372-bcqljsdj7sph51hj7fvjqd9b8i6f35s7.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.example.flutterFirebase"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

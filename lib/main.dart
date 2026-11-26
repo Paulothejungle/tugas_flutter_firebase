@@ -1,18 +1,25 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
+
 import 'firebase_options.dart';
+import 'notification_service.dart';
+import 'fcm_token_card.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   // Inisialisasi Firebase
   // Inisialisasi menggunakan opsi yang di-generate sesuai platform
+  FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
   await Firebase.initializeApp(
     options: DefaultFirebaseOptions.currentPlatform,
   );
   //   await Firebase.initializeApp();
 
   runApp(const MyApp());
+  await NotificationService.init();
+
 }
 
 class MyApp extends StatelessWidget {
@@ -22,6 +29,7 @@ class MyApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'Firebase Auth Simple',
+      navigatorKey: navigatorKey,
       theme: ThemeData(
         primarySwatch: Colors.blue,
       ),
@@ -42,7 +50,17 @@ class AuthWrapper extends StatelessWidget {
         // Menampilkan loading saat mengecek status
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const Scaffold(
-            body: Center(child: CircularProgressIndicator()),
+            body: SingleChildScrollView(
+              child: Padding(
+                padding: const EdgeInsets.all(24.0),
+                child: Column(
+                  children: [
+                    const SizedBox(height: 16),
+                    FcmTokenCard(),
+                  ]
+                )
+              )
+            ),
           );
         }
         // Jika terdapat data user (sudah login), tampilkan halaman info
@@ -185,7 +203,7 @@ class UserInfoScreen extends StatelessWidget {
             children: [
               const CircleAvatar(
                 radius: 55,
-                backgroundImage: AssetImage('assets/images/luffy.jpg'),
+                backgroundImage: AssetImage('assets/images/itachi.jpg'),
               ),
                 const SizedBox(height: 24),
               const Text(
