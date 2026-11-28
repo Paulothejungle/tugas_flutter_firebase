@@ -1,17 +1,19 @@
-# flutter_firebase
+### 1. Pengujian Postman
 
-A new Flutter project.
+![Pengujian Postman](assets/images/pengujian_postman.png)
 
-## Getting Started
+### 2. Pengujian Foreground
 
-This project is a starting point for a Flutter application.
+![Pengujian Foreground](assets/images/foreground.jpeg)
 
-A few resources to get you started if this is your first Flutter project:
+### 3. Pengujian Background
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+![Pengujian Background](assets/images/background.jpeg)
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+### 4. Pengujian Terminated
+
+![Pengujian Terminated](assets/images/terminated.jpeg)
+
+### 5. Isi Notifikasi
+
+![Pengujian Terminated](assets/images/isi_notifikasi.jpeg)
