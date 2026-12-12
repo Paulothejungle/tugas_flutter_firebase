@@ -32,4 +32,26 @@ class UserProfile {
   });
  
   /// JSON (Map) → objek Dart
+   factory UserProfile.fromJson(Map<String, dynamic> json) {
+    return UserProfile(
+      id: json['id'] as int,
+      email: json['email'] as String,
+      name: json['name'] as String?,
+      nim: json['nim'] as String?,
+      prodi: json['prodi'] as String?,
+      angkatan: json['angkatan'] as int?,
+      phone: json['phone'] as String?,
+      photoUrl: json['photo_url'] as String?,
+      role: json['role'] as String? ?? 'mahasiswa',
+      lastLoginAt: json['last_login_at'] == null
+          ? null
+          : DateTime.parse(json['last_login_at'] as String),
+    );
+  }
+ 
+  /// Profil dianggap lengkap jika NIM & prodi sudah diisi.
+  bool get isComplete => nim != null && prodi != null;
+ 
+  String get displayName => name ?? email;
+
 }

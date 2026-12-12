@@ -1,3 +1,4 @@
+
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -5,21 +6,24 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 
 import 'firebase_options.dart';
 import 'notification_service.dart';
-import 'fcm_token_card.dart';
+import 'package:flutter_firebase/screens/dashboard_screen.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
   // Inisialisasi Firebase
-  // Inisialisasi menggunakan opsi yang di-generate sesuai platform
-  FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
+  FirebaseMessaging.onBackgroundMessage(
+    firebaseMessagingBackgroundHandler,
+  );
+
   await Firebase.initializeApp(
     options: DefaultFirebaseOptions.currentPlatform,
   );
-  //   await Firebase.initializeApp();
 
-  runApp(const MyApp());
+  // Inisialisasi Notification Service
   await NotificationService.init();
 
+  runApp(const MyApp());
 }
 
 class MyApp extends StatelessWidget {
@@ -30,44 +34,40 @@ class MyApp extends StatelessWidget {
     return MaterialApp(
       title: 'Firebase Auth Simple',
       navigatorKey: navigatorKey,
+      debugShowCheckedModeBanner: false,
       theme: ThemeData(
         primarySwatch: Colors.blue,
       ),
-      // Menggunakan StreamBuilder untuk mendeteksi status login
       home: const AuthWrapper(),
     );
   }
 }
 
-/// Widget penyaring untuk menentukan halaman mana yang dirender
+/// Widget untuk memeriksa status login Firebase
 class AuthWrapper extends StatelessWidget {
   const AuthWrapper({Key? key}) : super(key: key);
+
   @override
   Widget build(BuildContext context) {
     return StreamBuilder<User?>(
       stream: FirebaseAuth.instance.authStateChanges(),
       builder: (context, snapshot) {
-        // Menampilkan loading saat mengecek status
+
+        // Menampilkan loading saat mengecek status login
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const Scaffold(
-            body: SingleChildScrollView(
-              child: Padding(
-                padding: const EdgeInsets.all(24.0),
-                child: Column(
-                  children: [
-                    const SizedBox(height: 16),
-                    FcmTokenCard(),
-                  ]
-                )
-              )
+            body: Center(
+              child: CircularProgressIndicator(),
             ),
           );
         }
-        // Jika terdapat data user (sudah login), tampilkan halaman info
+
+        // Jika user sudah login, tampilkan Dashboard
         if (snapshot.hasData) {
-          return UserInfoScreen(user: snapshot.data!);
+          return DashboardScreen(user: snapshot.data!);
         }
-        // Jika tidak ada data user, tampilkan halaman login
+
+        // Jika user belum login, tampilkan Login
         return const LoginScreen();
       },
     );
@@ -83,8 +83,12 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
-  final TextEditingController _emailController = TextEditingController();
-  final TextEditingController _passwordController = TextEditingController();
+  final TextEditingController _emailController =
+      TextEditingController();
+
+  final TextEditingController _passwordController =
+      TextEditingController();
+
   bool _isLoading = false;
   String? _errorMessage;
 
@@ -99,10 +103,12 @@ class _LoginScreenState extends State<LoginScreen> {
         email: _emailController.text.trim(),
         password: _passwordController.text.trim(),
       );
-      // Jika berhasil, AuthWrapper otomatis mendeteksi perubahan stream
+
+      // AuthWrapper otomatis mendeteksi perubahan status login
     } on FirebaseAuthException catch (e) {
       setState(() {
-        _errorMessage = e.message ?? 'Terjadi kesalahan saat login.';
+        _errorMessage =
+            e.message ?? 'Terjadi kesalahan saat login.';
       });
     } finally {
       if (mounted) {
@@ -123,7 +129,9 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Login Firebase')),
+      appBar: AppBar(
+        title: const Text('Login Firebase'),
+      ),
       body: Padding(
         padding: const EdgeInsets.all(16.0),
         child: Column(
@@ -137,6 +145,7 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
               const SizedBox(height: 16),
             ],
+
             TextField(
               controller: _emailController,
               decoration: const InputDecoration(
@@ -145,7 +154,9 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
               keyboardType: TextInputType.emailAddress,
             ),
+
             const SizedBox(height: 16),
+
             TextField(
               controller: _passwordController,
               decoration: const InputDecoration(
@@ -154,84 +165,22 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
               obscureText: true,
             ),
+
             const SizedBox(height: 24),
+
             _isLoading
                 ? const CircularProgressIndicator()
                 : ElevatedButton(
                     onPressed: _login,
                     style: ElevatedButton.styleFrom(
-                      minimumSize: const Size(double.infinity, 50),
+                      minimumSize: const Size(
+                        double.infinity,
+                        50,
+                      ),
                     ),
                     child: const Text('Login'),
                   ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-/// Halaman Informasi User
-class UserInfoScreen extends StatelessWidget {
-  final User user;
-
-  const UserInfoScreen({Key? key, required this.user}) : super(key: key);
-
-  Future<void> _logout() async {
-    await FirebaseAuth.instance.signOut();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Dashboard User'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.logout),
-            onPressed: _logout,
-            tooltip: 'Logout',
-          )
-        ],
-      ),
-      body: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24.0),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              const CircleAvatar(
-                radius: 55,
-                backgroundImage: AssetImage('assets/images/itachi.jpg'),
-              ),
-                const SizedBox(height: 24),
-              const Text(
-                'Login Berhasil!',
-                style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 16),
-              Card(
-                elevation: 4,
-                child: Padding(
-                  padding: const EdgeInsets.all(16.0),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('UID: ${user.uid}', 
-                          style: const TextStyle(fontWeight: FontWeight.bold)),
-                      const SizedBox(height: 8),
-                      Text('Email: ${user.email ?? "Tidak ada email"}'),
-                      const SizedBox(height: 8),
-                      Text('Email Terverifikasi: ${user.emailVerified ? "Ya" : "Tidak"}'),
-                      const SizedBox(height: 8),
-                      Text('Terakhir Login: ${user.metadata.lastSignInTime.toString()}'),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
         ),
       ),
     );
