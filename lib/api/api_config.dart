@@ -5,14 +5,14 @@
 ///
 /// Bisa diganti tanpa mengubah kode:
 ///   flutter run --dart-define=API_BASE_URL=http://192.168.1.10:5000/api
+
 class ApiConfig {
   ApiConfig._();
- 
+
   static const String baseUrl = String.fromEnvironment(
     'API_BASE_URL',
-    defaultValue: 'https://…../api',
+    defaultValue: 'https://subject-stoic-confined.ngrok-free.dev/api',
   );
- 
-  /// Batas waktu menunggu respons server.
+
   static const Duration timeout = Duration(seconds: 15);
 }
