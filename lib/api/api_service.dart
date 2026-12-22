@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:flutter_firebase/api/api_config.dart';
 import 'package:flutter_firebase/models/app_notification.dart';
+import 'package:flutter_firebase/models/chat.dart';
 import 'package:flutter_firebase/models/user_profile.dart';
  
 /// Error dari API, berisi pesan yang siap ditampilkan ke user.
