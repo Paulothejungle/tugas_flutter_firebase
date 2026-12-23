@@ -8,26 +8,31 @@ import 'firebase_options.dart';
 import 'notification_service.dart';
 import 'package:flutter_firebase/screens/dashboard_screen.dart';
 
-void main() async {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Inisialisasi Firebase
+  // Registrasi background handler FCM.
   FirebaseMessaging.onBackgroundMessage(
     firebaseMessagingBackgroundHandler,
   );
 
+  // Inisialisasi Firebase.
   await Firebase.initializeApp(
     options: DefaultFirebaseOptions.currentPlatform,
   );
 
-  // Inisialisasi Notification Service
+  // Inisialisasi Notification Service.
   await NotificationService.init();
 
   runApp(const MyApp());
 }
 
+// ================================================================
+// ROOT APPLICATION
+// ================================================================
+
 class MyApp extends StatelessWidget {
-  const MyApp({Key? key}) : super(key: key);
+  const MyApp({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -37,15 +42,32 @@ class MyApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         primarySwatch: Colors.blue,
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: const Color(0xFF008069),
+          primary: const Color(0xFF008069),
+        ),
+        scaffoldBackgroundColor: const Color(0xFFF7F8FA),
+        appBarTheme: const AppBarTheme(
+          backgroundColor: Color(0xFF008069), // AppBar hijau
+          foregroundColor: Colors.white, // judul & ikon putih
+        ),
+        floatingActionButtonTheme: const FloatingActionButtonThemeData(
+          backgroundColor: Color(0xFF1DAA61),
+          foregroundColor: Colors.white,
+        ),
       ),
       home: const AuthWrapper(),
     );
   }
 }
 
-/// Widget untuk memeriksa status login Firebase
+// ================================================================
+// AUTH WRAPPER
+// ================================================================
+
+/// Memeriksa status login Firebase secara otomatis.
 class AuthWrapper extends StatelessWidget {
-  const AuthWrapper({Key? key}) : super(key: key);
+  const AuthWrapper({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -53,7 +75,7 @@ class AuthWrapper extends StatelessWidget {
       stream: FirebaseAuth.instance.authStateChanges(),
       builder: (context, snapshot) {
 
-        // Menampilkan loading saat mengecek status login
+        // Loading saat memeriksa status login.
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const Scaffold(
             body: Center(
@@ -62,21 +84,26 @@ class AuthWrapper extends StatelessWidget {
           );
         }
 
-        // Jika user sudah login, tampilkan Dashboard
+        // Jika user sudah login.
         if (snapshot.hasData) {
-          return DashboardScreen(user: snapshot.data!);
+          return DashboardScreen(
+            user: snapshot.data!,
+          );
         }
 
-        // Jika user belum login, tampilkan Login
+        // Jika user belum login.
         return const LoginScreen();
       },
     );
   }
 }
 
-/// Halaman Login
+// ================================================================
+// LOGIN SCREEN
+// ================================================================
+
 class LoginScreen extends StatefulWidget {
-  const LoginScreen({Key? key}) : super(key: key);
+  const LoginScreen({super.key});
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -92,7 +119,16 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _isLoading = false;
   String? _errorMessage;
 
+  // Proses login Firebase.
   Future<void> _login() async {
+    if (_emailController.text.trim().isEmpty ||
+        _passwordController.text.isEmpty) {
+      setState(() {
+        _errorMessage = 'Email dan password wajib diisi.';
+      });
+      return;
+    }
+
     setState(() {
       _isLoading = true;
       _errorMessage = null;
@@ -101,15 +137,23 @@ class _LoginScreenState extends State<LoginScreen> {
     try {
       await FirebaseAuth.instance.signInWithEmailAndPassword(
         email: _emailController.text.trim(),
-        password: _passwordController.text.trim(),
+        password: _passwordController.text,
       );
 
-      // AuthWrapper otomatis mendeteksi perubahan status login
+      // AuthWrapper otomatis mendeteksi perubahan status login.
     } on FirebaseAuthException catch (e) {
-      setState(() {
-        _errorMessage =
-            e.message ?? 'Terjadi kesalahan saat login.';
-      });
+      if (mounted) {
+        setState(() {
+          _errorMessage =
+              e.message ?? 'Terjadi kesalahan saat login.';
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _errorMessage = 'Terjadi kesalahan: $e';
+        });
+      }
     } finally {
       if (mounted) {
         setState(() {
@@ -133,41 +177,46 @@ class _LoginScreenState extends State<LoginScreen> {
         title: const Text('Login Firebase'),
       ),
       body: Padding(
-        padding: const EdgeInsets.all(16.0),
+        padding: const EdgeInsets.all(16),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             if (_errorMessage != null) ...[
               Text(
                 _errorMessage!,
-                style: const TextStyle(color: Colors.red),
+                style: const TextStyle(
+                  color: Colors.red,
+                ),
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 16),
             ],
 
+            // Email.
             TextField(
               controller: _emailController,
+              keyboardType: TextInputType.emailAddress,
               decoration: const InputDecoration(
                 labelText: 'Email',
                 border: OutlineInputBorder(),
               ),
-              keyboardType: TextInputType.emailAddress,
             ),
 
             const SizedBox(height: 16),
 
+            // Password.
             TextField(
               controller: _passwordController,
+              obscureText: true,
               decoration: const InputDecoration(
                 labelText: 'Password',
                 border: OutlineInputBorder(),
               ),
-              obscureText: true,
             ),
 
             const SizedBox(height: 24),
 
+            // Tombol Login.
             _isLoading
                 ? const CircularProgressIndicator()
                 : ElevatedButton(
