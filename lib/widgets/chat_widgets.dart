@@ -12,7 +12,7 @@ class ChatColors {
   static const background = Color(0xFFECE5DD); // latar ruang chat
   static const myBubble = Color(0xFFDCF8C6); // gelembung pesan kita
   static const readTick = Color(0xFF34B7F1); // centang biru
-}
+} 
  
 /// Avatar bulat berisi huruf pertama nama, warnanya tetap per user.
 class ChatAvatar extends StatelessWidget {
