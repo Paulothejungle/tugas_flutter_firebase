@@ -7,6 +7,7 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'firebase_options.dart';
 import 'notification_service.dart';
 import 'package:flutter_firebase/screens/dashboard_screen.dart';
+import 'package:flutter_firebase/screens/register_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -229,6 +230,20 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                     child: const Text('Login'),
                   ),
+
+            const SizedBox(height: 12),
+
+            TextButton(
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const RegisterScreen(),
+                  ),
+                );
+              },
+              child: const Text('Belum punya akun? Daftar'),
+            ),
           ],
         ),
       ),
