@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_firebase/api/api_service.dart';
 import 'package:flutter_firebase/models/status.dart';
@@ -104,7 +105,9 @@ class _StatusScreenState extends State<StatusScreen> {
 
   Future<void> _openViewer({
     required String title,
+    String? avatarName,
     required int avatarSeed,
+    String? photoUrl,
     required List<StatusItem> items,
   }) async {
     await Navigator.push<void>(
@@ -112,7 +115,9 @@ class _StatusScreenState extends State<StatusScreen> {
       MaterialPageRoute(
         builder: (_) => StatusViewerScreen(
           title: title,
+          avatarName: avatarName,
           avatarSeed: avatarSeed,
+          photoUrl: photoUrl,
           items: items,
         ),
       ),
@@ -205,22 +210,32 @@ class _StatusScreenState extends State<StatusScreen> {
   Widget _buildMyStatusTile(List<StatusItem> myStatuses) {
     final hasAny = myStatuses.isNotEmpty;
     final latest = hasAny ? myStatuses.last : null;
+    final hasUnviewed = hasAny && myStatuses.any((s) => !s.isViewed);
+    final currentUser = FirebaseAuth.instance.currentUser;
+    final myPhotoUrl = currentUser?.photoURL;
+    final myName = (currentUser?.displayName?.trim().isNotEmpty ?? false)
+        ? currentUser!.displayName!
+        : (currentUser?.email ?? 'Saya');
 
     return ListTile(
       onTap: hasAny
           ? () => _openViewer(
                 title: 'Status saya',
+                avatarName: myName,
                 avatarSeed: 0,
+                photoUrl: myPhotoUrl,
                 items: myStatuses,
               )
           : _showImageSourceSheet,
       leading: Stack(
         children: [
           _StatusAvatar(
-            name: 'Saya',
+            name: myName,
             seed: 0,
+            photoUrl: myPhotoUrl,
             hasRing: hasAny,
-            isUnviewed: hasAny,
+            isUnviewed: hasUnviewed,
+            previewItem: latest,
           ),
           if (!hasAny)
             Positioned(
@@ -257,17 +272,21 @@ class _StatusScreenState extends State<StatusScreen> {
   }
 
   Widget _buildOtherTile(UserStatusGroup group, {required bool hasRing}) {
+    final latest = group.items.isNotEmpty ? group.items.last : null;
     return ListTile(
       onTap: () => _openViewer(
         title: group.user.displayName,
         avatarSeed: group.user.id,
+        photoUrl: group.user.photoUrl,
         items: group.items,
       ),
       leading: _StatusAvatar(
         name: group.user.displayName,
         seed: group.user.id,
+        photoUrl: group.user.photoUrl,
         hasRing: true,
         isUnviewed: hasRing,
+        previewItem: latest,
       ),
       title: Text(
         group.user.displayName,
@@ -301,20 +320,77 @@ class _SectionHeader extends StatelessWidget {
 class _StatusAvatar extends StatelessWidget {
   final String name;
   final int seed;
+  final String? photoUrl;
   final bool hasRing;
   final bool isUnviewed;
+  final StatusItem? previewItem;
 
   const _StatusAvatar({
     required this.name,
     required this.seed,
+    this.photoUrl,
     required this.hasRing,
     required this.isUnviewed,
+    this.previewItem,
   });
 
   @override
   Widget build(BuildContext context) {
-    final avatar = ChatAvatar(name: name, seed: seed, radius: 24);
-    if (!hasRing) return avatar;
+    final letterAvatar = ChatAvatar(name: name, seed: seed, radius: 24);
+    Widget fallback = letterAvatar;
+    if (photoUrl != null && photoUrl!.isNotEmpty) {
+      fallback = ClipOval(
+        child: SizedBox(
+          width: 48,
+          height: 48,
+          child: Image.network(
+            photoUrl!,
+            fit: BoxFit.cover,
+            errorBuilder: (_, _, _) => letterAvatar,
+          ),
+        ),
+      );
+    }
+    Widget inner = fallback;
+
+    final item = previewItem;
+    if (item != null) {
+      if (item.isImage && item.resolvedImageUrl != null) {
+        inner = ClipOval(
+          child: SizedBox(
+            width: 48,
+            height: 48,
+            child: Image.network(
+              item.resolvedImageUrl!,
+              fit: BoxFit.cover,
+              errorBuilder: (_, _, _) => fallback,
+            ),
+          ),
+        );
+      } else if (!item.isImage && item.text.isNotEmpty) {
+        inner = CircleAvatar(
+          radius: 24,
+          backgroundColor: item.parsedColor,
+          child: Padding(
+            padding: const EdgeInsets.all(4),
+            child: Text(
+              item.text,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 9.5,
+                fontWeight: FontWeight.w600,
+                height: 1.1,
+              ),
+            ),
+          ),
+        );
+      }
+    }
+
+    if (!hasRing) return inner;
     return Container(
       padding: const EdgeInsets.all(2.5),
       decoration: BoxDecoration(
@@ -324,7 +400,7 @@ class _StatusAvatar extends StatelessWidget {
           width: 2.5,
         ),
       ),
-      child: avatar,
+      child: inner,
     );
   }
 }
@@ -551,13 +627,17 @@ class _CreateImageStatusScreenState extends State<CreateImageStatusScreen> {
 // ================================================================
 class StatusViewerScreen extends StatefulWidget {
   final String title;
+  final String? avatarName;
   final int avatarSeed;
+  final String? photoUrl;
   final List<StatusItem> items;
 
   const StatusViewerScreen({
     super.key,
     required this.title,
+    this.avatarName,
     required this.avatarSeed,
+    this.photoUrl,
     required this.items,
   });
 
@@ -586,6 +666,27 @@ class _StatusViewerScreenState extends State<StatusViewerScreen>
     _startCurrent();
   }
 
+  Widget _buildHeaderAvatar() {
+    final fallback = ChatAvatar(
+      name: widget.avatarName ?? widget.title,
+      seed: widget.avatarSeed,
+      radius: 18,
+    );
+    final url = widget.photoUrl;
+    if (url == null || url.isEmpty) return fallback;
+    return ClipOval(
+      child: SizedBox(
+        width: 36,
+        height: 36,
+        child: Image.network(
+          url,
+          fit: BoxFit.cover,
+          errorBuilder: (_, _, _) => fallback,
+        ),
+      ),
+    );
+  }
+
   @override
   void dispose() {
     _progress.dispose();
@@ -594,7 +695,7 @@ class _StatusViewerScreenState extends State<StatusViewerScreen>
 
   void _startCurrent() {
     _progress.forward(from: 0);
-    if (!_current.isMine && !_current.isViewed) {
+    if (!_current.isViewed) {
       ApiService.markStatusViewed(_current.id).catchError((_) {});
     }
   }
@@ -814,11 +915,7 @@ class _StatusViewerScreenState extends State<StatusViewerScreen>
                           icon: const Icon(Icons.arrow_back, color: Colors.white),
                           onPressed: () => Navigator.pop(context),
                         ),
-                        ChatAvatar(
-                          name: widget.title,
-                          seed: widget.avatarSeed,
-                          radius: 18,
-                        ),
+                        _buildHeaderAvatar(),
                         const SizedBox(width: 10),
                         Expanded(
                           child: Column(
