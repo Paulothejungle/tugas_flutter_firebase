@@ -6,6 +6,7 @@ import 'package:flutter_firebase/models/chat.dart';
 import 'package:flutter_firebase/notification_service.dart';
 import 'package:flutter_firebase/screens/chat_room_screen.dart';
 import 'package:flutter_firebase/screens/contacts_screen.dart';
+import 'package:flutter_firebase/screens/status_screen.dart';
 import 'package:flutter_firebase/utils/chat_format.dart';
 import 'package:flutter_firebase/widgets/chat_widgets.dart';
  
@@ -85,6 +86,18 @@ class _ChatListScreenState extends State<ChatListScreen> {
         backgroundColor: ChatColors.primary,
         foregroundColor: Colors.white,
         title: const Text('Chat'),
+        actions: [
+          IconButton(
+            tooltip: 'Status',
+            icon: const Icon(Icons.donut_large),
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const StatusScreen()),
+              );
+            },
+          ),
+        ],
       ),
       body: RefreshIndicator(onRefresh: _load, child: _buildBody()),
       floatingActionButton: FloatingActionButton(

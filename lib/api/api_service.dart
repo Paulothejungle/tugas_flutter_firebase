@@ -1,6 +1,7 @@
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
@@ -9,6 +10,7 @@ import 'package:flutter_firebase/models/run.dart';
 import 'package:flutter_firebase/api/api_config.dart';
 import 'package:flutter_firebase/models/app_notification.dart';
 import 'package:flutter_firebase/models/chat.dart';
+import 'package:flutter_firebase/models/status.dart';
 import 'package:flutter_firebase/models/user_profile.dart';
 
 /// Error dari API, berisi pesan yang siap ditampilkan ke user.
@@ -484,5 +486,98 @@ class ApiService {
     await _send('DELETE', '/me/runs/$runId');
   }
 
+  // ================================================================
+  //  BAGIAN 5 — STATUS WA (TEKS & FOTO)
+  // ================================================================
 
+  /// GET /api/me/statuses
+  static Future<StatusFeed> getStatuses() async {
+    final json = await _send('GET', '/me/statuses');
+    return StatusFeed.fromJson(json['data'] as Map<String, dynamic>);
+  }
+
+  /// POST /api/me/statuses (status teks)
+  static Future<StatusItem> createTextStatus({
+    required String text,
+    required String backgroundColor,
+  }) async {
+    final json = await _send(
+      'POST',
+      '/me/statuses',
+      body: {
+        'text': text,
+        'background_color': backgroundColor,
+      },
+    );
+    return StatusItem.fromJson(json['data'] as Map<String, dynamic>);
+  }
+
+  /// POST /api/me/statuses (status foto + caption opsional)
+  static Future<StatusItem> createImageStatus({
+    required File imageFile,
+    String caption = '',
+  }) async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) {
+      throw ApiException('Anda belum login', statusCode: 401);
+    }
+    final idToken = await user.getIdToken();
+    if (idToken == null) {
+      throw ApiException('Gagal mendapatkan Firebase ID Token', statusCode: 401);
+    }
+
+    final url = Uri.parse('${ApiConfig.baseUrl}/me/statuses');
+    final request = http.MultipartRequest('POST', url)
+      ..headers['Authorization'] = 'Bearer $idToken'
+      ..headers['Accept'] = 'application/json'
+      ..fields['text'] = caption
+      ..files.add(await http.MultipartFile.fromPath('image', imageFile.path));
+
+    http.StreamedResponse streamed;
+    try {
+      streamed = await request.send().timeout(const Duration(seconds: 30));
+    } on TimeoutException {
+      throw ApiException('Upload gambar terlalu lama. Coba lagi nanti.');
+    } on http.ClientException catch (e) {
+      throw ApiException('Gagal mengunggah status: ${e.message}');
+    }
+
+    final body = await streamed.stream.bytesToString();
+    Map<String, dynamic> json;
+    try {
+      json = jsonDecode(body) as Map<String, dynamic>;
+    } catch (_) {
+      throw ApiException(
+        'Respons server bukan JSON (status ${streamed.statusCode})',
+        statusCode: streamed.statusCode,
+      );
+    }
+
+    if (json['success'] != true) {
+      throw ApiException(
+        json['message']?.toString() ?? 'Gagal membuat status foto',
+        statusCode: streamed.statusCode,
+      );
+    }
+
+    return StatusItem.fromJson(json['data'] as Map<String, dynamic>);
+  }
+
+  /// POST /api/me/statuses/{id}/view
+  static Future<void> markStatusViewed(int statusId) async {
+    await _send('POST', '/me/statuses/$statusId/view');
+  }
+
+  /// GET /api/me/statuses/{id}/views
+  static Future<List<StatusViewer>> getStatusViews(int statusId) async {
+    final json = await _send('GET', '/me/statuses/$statusId/views');
+    return (json['data'] as List)
+        .map((e) => StatusViewer.fromJson(e as Map<String, dynamic>))
+        .toList();
+  }
+
+  /// DELETE /api/me/statuses/{id}
+  static Future<void> deleteStatus(int statusId) async {
+    await _send('DELETE', '/me/statuses/$statusId');
+  }
 }
