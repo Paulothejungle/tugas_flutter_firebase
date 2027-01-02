@@ -1,3 +1,7 @@
+import 'dart:convert';
+
+import 'package:flutter_firebase/api/api_config.dart';
+
 /// [Materi 10] Model untuk fitur chat.
 ///
 /// Status pesan milik kita (seperti WhatsApp):
@@ -206,5 +210,83 @@ class MessagePage {
     required this.readUpTo,
     required this.hasMore,
   });
+}
+
+/// Metadata preview balasan status WA yang disisipkan di awal body pesan.
+class StatusReplyPreview {
+  static const prefix = '[[STATUS_REPLY:';
+  static const suffix = ']]\n';
+
+  final int? statusId;
+  final int? userId;
+  final String type; // 'text' atau 'image'
+  final String preview;
+  final String? backgroundColor;
+  final String? imagePath;
+  final String replyText;
+
+  const StatusReplyPreview({
+    this.statusId,
+    this.userId,
+    required this.type,
+    required this.preview,
+    this.backgroundColor,
+    this.imagePath,
+    required this.replyText,
+  });
+
+  bool get isImage =>
+      type == 'image' && imagePath != null && imagePath!.isNotEmpty;
+
+  String? get resolvedImageUrl {
+    if (imagePath == null || imagePath!.isEmpty) return null;
+    if (imagePath!.startsWith('http://') || imagePath!.startsWith('https://')) {
+      return imagePath;
+    }
+    final base = Uri.parse(ApiConfig.baseUrl);
+    return '${base.scheme}://${base.authority}$imagePath';
+  }
+
+  static String encode({
+    int? statusId,
+    int? userId,
+    required String type,
+    required String preview,
+    String? backgroundColor,
+    String? imagePath,
+    required String replyText,
+  }) {
+    final payload = jsonEncode({
+      'status_id': ?statusId,
+      'user_id': ?userId,
+      'type': type,
+      'preview': preview,
+      'color': ?backgroundColor,
+      'image_path': ?imagePath,
+    });
+    return '$prefix$payload$suffix$replyText';
+  }
+
+  static StatusReplyPreview? tryParse(String rawBody) {
+    if (!rawBody.startsWith(prefix)) return null;
+    final endIdx = rawBody.indexOf(suffix);
+    if (endIdx < 0) return null;
+    final jsonPart = rawBody.substring(prefix.length, endIdx);
+    final replyText = rawBody.substring(endIdx + suffix.length);
+    try {
+      final map = jsonDecode(jsonPart) as Map<String, dynamic>;
+      return StatusReplyPreview(
+        statusId: (map['status_id'] as num?)?.toInt(),
+        userId: (map['user_id'] as num?)?.toInt(),
+        type: map['type'] as String? ?? 'text',
+        preview: map['preview'] as String? ?? '',
+        backgroundColor: map['color'] as String?,
+        imagePath: map['image_path'] as String?,
+        replyText: replyText,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
 }
 

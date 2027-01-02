@@ -65,6 +65,7 @@ class MessageBubble extends StatelessWidget {
   final MessageStatus? status; // hanya untuk pesan kita
   final VoidCallback? onRetry; // diisi jika status gagal
   final VoidCallback? onLongPress; // untuk aksi pesan (misal edit / salin)
+  final void Function(StatusReplyPreview reply)? onTapStatusReply;
 
   const MessageBubble({
     super.key,
@@ -72,11 +73,16 @@ class MessageBubble extends StatelessWidget {
     this.status,
     this.onRetry,
     this.onLongPress,
+    this.onTapStatusReply,
   });
  
   @override
   Widget build(BuildContext context) {
     final mine = message.isMine;
+    final statusReply =
+        message.isDeleted ? null : StatusReplyPreview.tryParse(message.body);
+    final displayBody = statusReply?.replyText ?? message.body;
+
     final bubble = Container(
       constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.78),
       margin: EdgeInsets.only(
@@ -100,6 +106,13 @@ class MessageBubble extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.end,
         mainAxisSize: MainAxisSize.min,
         children: [
+          if (statusReply != null)
+            GestureDetector(
+              onTap: onTapStatusReply == null
+                  ? null
+                  : () => onTapStatusReply!(statusReply),
+              child: _StatusReplyCard(reply: statusReply),
+            ),
           Align(
             alignment: Alignment.centerLeft,
             child: message.isDeleted
@@ -122,7 +135,7 @@ class MessageBubble extends StatelessWidget {
                       ),
                     ],
                   )
-                : Text(message.body, style: const TextStyle(fontSize: 15.5)),
+                : Text(displayBody, style: const TextStyle(fontSize: 15.5)),
           ),
           const SizedBox(height: 2),
           Row(
@@ -165,6 +178,112 @@ class MessageBubble extends StatelessWidget {
   }
 }
  
+/// Kartu preview status di dalam gelembung chat (ala WhatsApp).
+class _StatusReplyCard extends StatelessWidget {
+  final StatusReplyPreview reply;
+  const _StatusReplyCard({required this.reply});
+
+  Color _parseColor(String? hex) {
+    if (hex != null) {
+      final clean = hex.replaceFirst('#', '');
+      if (clean.length == 6) {
+        final v = int.tryParse('FF$clean', radix: 16);
+        if (v != null) return Color(v);
+      }
+    }
+    return ChatColors.primary;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = reply.isImage ? ChatColors.primary : _parseColor(reply.backgroundColor);
+    final subtitle = reply.isImage
+        ? (reply.preview.isEmpty ? '📷 Foto' : '📷 ${reply.preview}')
+        : reply.preview;
+
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 6),
+      decoration: BoxDecoration(
+        color: Colors.black.withValues(alpha: 0.06),
+        borderRadius: BorderRadius.circular(8),
+        border: Border(left: BorderSide(color: accent, width: 4)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'Status',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                      color: accent,
+                    ),
+                  ),
+                  if (subtitle.isNotEmpty) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        color: Colors.black54,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          if (reply.isImage && reply.resolvedImageUrl != null)
+            ClipRRect(
+              borderRadius: const BorderRadius.only(
+                topRight: Radius.circular(8),
+                bottomRight: Radius.circular(8),
+              ),
+              child: Image.network(
+                reply.resolvedImageUrl!,
+                width: 48,
+                height: 48,
+                fit: BoxFit.cover,
+                errorBuilder: (_, _, _) => Container(
+                  width: 48,
+                  height: 48,
+                  color: Colors.black12,
+                  child: const Icon(Icons.image, size: 20, color: Colors.black45),
+                ),
+              ),
+            )
+          else if (!reply.isImage)
+            Container(
+              width: 36,
+              height: 36,
+              margin: const EdgeInsets.only(right: 6),
+              decoration: BoxDecoration(
+                color: accent,
+                borderRadius: BorderRadius.circular(6),
+              ),
+              alignment: Alignment.center,
+              child: const Icon(
+                Icons.format_quote,
+                size: 18,
+                color: Colors.white,
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
 /// Label tanggal di tengah ("Hari ini", "Kemarin", ...).
 class DateChip extends StatelessWidget {
   final DateTime date;

@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_firebase/api/api_service.dart';
 import 'package:flutter_firebase/models/chat.dart';
 import 'package:flutter_firebase/notification_service.dart';
+import 'package:flutter_firebase/screens/status_screen.dart';
 import 'package:flutter_firebase/utils/chat_format.dart';
 import 'package:flutter_firebase/widgets/chat_widgets.dart';
  
@@ -297,6 +298,72 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> with WidgetsBindingObse
     }
   }
 
+  Future<void> _openStatusFromReply(StatusReplyPreview reply) async {
+    if (reply.statusId == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Status tidak tersedia')),
+      );
+      return;
+    }
+
+    try {
+      final feed = await ApiService.getStatuses();
+      if (!mounted) return;
+
+      for (final s in feed.myStatuses) {
+        if (s.id == reply.statusId) {
+          final currentUser = FirebaseAuth.instance.currentUser;
+          final myName = (currentUser?.displayName?.trim().isNotEmpty ?? false)
+              ? currentUser!.displayName!
+              : (currentUser?.email ?? 'Saya');
+          await Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => StatusViewerScreen(
+                title: 'Status saya',
+                avatarName: myName,
+                avatarSeed: 0,
+                photoUrl: currentUser?.photoURL,
+                items: [s],
+              ),
+            ),
+          );
+          return;
+        }
+      }
+
+      for (final group in feed.otherStatuses) {
+        for (final s in group.items) {
+          if (s.id == reply.statusId) {
+            await Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => StatusViewerScreen(
+                  title: group.user.displayName,
+                  avatarSeed: group.user.id,
+                  photoUrl: group.user.photoUrl,
+                  items: [s],
+                ),
+              ),
+            );
+            return;
+          }
+        }
+      }
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Status sudah dihapus atau kadaluarsa (lebih dari 24 jam)'),
+        ),
+      );
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Gagal membuka status: ${e.message}')),
+      );
+    }
+  }
+
   void _showMessageActions(ChatMessage message) {
     if (message.isDeleted) return;
     final canEdit = message.isMine && message.id != null;
@@ -493,6 +560,7 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> with WidgetsBindingObse
         status: m.isMine ? m.statusWith(deliveredUpTo: _deliveredUpTo, readUpTo: _readUpTo) : null,
         onRetry: () => _retry(m),
         onLongPress: () => _showMessageActions(m),
+        onTapStatusReply: _openStatusFromReply,
       ));
     }
     if (_loadingOlder) {

@@ -79,6 +79,29 @@ void main() {
       expect(failed.statusWith(deliveredUpTo: 0, readUpTo: 0), MessageStatus.failed);
       expect(failed.clientId, 'c1');
     });
+
+    test('StatusReplyPreview encode & tryParse', () {
+      final encoded = StatusReplyPreview.encode(
+        statusId: 9,
+        userId: 2,
+        type: 'image',
+        preview: 'Kopi pagi',
+        imagePath: '/static/uploads/statuses/abc.jpg',
+        replyText: 'Mantap!',
+      );
+      final parsed = StatusReplyPreview.tryParse(encoded);
+      expect(parsed, isNotNull);
+      expect(parsed!.statusId, 9);
+      expect(parsed.userId, 2);
+      expect(parsed.isImage, isTrue);
+      expect(parsed.preview, 'Kopi pagi');
+      expect(parsed.replyText, 'Mantap!');
+      expect(
+        parsed.resolvedImageUrl,
+        endsWith('/static/uploads/statuses/abc.jpg'),
+      );
+      expect(StatusReplyPreview.tryParse('Pesan biasa'), isNull);
+    });
   });
  
   test('Conversation.fromJson + status pesan terakhir', () {

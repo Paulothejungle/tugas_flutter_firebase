@@ -1,9 +1,11 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_firebase/api/api_service.dart';
+import 'package:flutter_firebase/models/chat.dart';
 import 'package:flutter_firebase/models/status.dart';
 import 'package:flutter_firebase/utils/chat_format.dart';
 import 'package:flutter_firebase/widgets/chat_widgets.dart';
@@ -649,7 +651,9 @@ class _StatusViewerScreenState extends State<StatusViewerScreen>
     with SingleTickerProviderStateMixin {
   late List<StatusItem> _items;
   late AnimationController _progress;
+  final _random = Random();
   int _index = 0;
+  bool _isHolding = false;
 
   StatusItem get _current => _items[_index];
 
@@ -716,6 +720,42 @@ class _StatusViewerScreenState extends State<StatusViewerScreen>
     } else {
       _startCurrent();
     }
+  }
+
+  void _pause({bool holding = false}) {
+    _progress.stop();
+    if (holding && !_isHolding) {
+      setState(() => _isHolding = true);
+    }
+  }
+
+  void _resume() {
+    if (_isHolding) {
+      setState(() => _isHolding = false);
+    }
+    if (mounted) _progress.forward();
+  }
+
+  Future<void> _replyToCurrent() async {
+    _pause();
+    final item = _current;
+
+    final sent = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => _StatusReplySheet(
+        ownerName: widget.title,
+        item: item,
+        random: _random,
+      ),
+    );
+
+    if (sent == true && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Balasan terkirim ke ${widget.title}')),
+      );
+    }
+    _resume();
   }
 
   Future<void> _showViewers() async {
@@ -831,8 +871,10 @@ class _StatusViewerScreenState extends State<StatusViewerScreen>
     return Scaffold(
       backgroundColor: bg,
       body: GestureDetector(
-        onLongPressStart: (_) => _progress.stop(),
-        onLongPressEnd: (_) => _progress.forward(),
+        behavior: HitTestBehavior.opaque,
+        onLongPressStart: (_) => _pause(holding: true),
+        onLongPressEnd: (_) => _resume(),
+        onLongPressCancel: _resume,
         onTapUp: (details) {
           final width = MediaQuery.of(context).size.width;
           if (details.globalPosition.dx < width * 0.3) {
@@ -876,11 +918,12 @@ class _StatusViewerScreenState extends State<StatusViewerScreen>
                       ),
               ),
 
-              // Progress bar + header
-              Positioned(
-                top: 8,
-                left: 8,
-                right: 8,
+              // Progress bar + header (disembunyikan saat ditahan seperti WA)
+              if (!_isHolding)
+                Positioned(
+                  top: 8,
+                  left: 8,
+                  right: 8,
                 child: Column(
                   children: [
                     AnimatedBuilder(
@@ -953,73 +996,245 @@ class _StatusViewerScreenState extends State<StatusViewerScreen>
                 ),
               ),
 
-              // Caption (jika foto punya teks) + jumlah penonton (jika milik sendiri)
-              Positioned(
-                left: 16,
-                right: 16,
-                bottom: 16,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (item.isImage && item.text.isNotEmpty)
-                      Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 10,
-                        ),
-                        margin: const EdgeInsets.only(bottom: 10),
-                        decoration: BoxDecoration(
-                          color: Colors.black54,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Text(
-                          item.text,
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 15,
-                          ),
-                        ),
-                      ),
-                    if (item.isMine)
-                      InkWell(
-                        onTap: _showViewers,
-                        child: Container(
+              // Caption (jika foto punya teks) + penonton / tombol balas
+              if (!_isHolding)
+                Positioned(
+                  left: 16,
+                  right: 16,
+                  bottom: 16,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (item.isImage && item.text.isNotEmpty)
+                        Container(
+                          width: double.infinity,
                           padding: const EdgeInsets.symmetric(
                             horizontal: 14,
-                            vertical: 8,
+                            vertical: 10,
                           ),
+                          margin: const EdgeInsets.only(bottom: 10),
                           decoration: BoxDecoration(
-                            color: Colors.black45,
-                            borderRadius: BorderRadius.circular(20),
+                            color: Colors.black54,
+                            borderRadius: BorderRadius.circular(12),
                           ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(
-                                Icons.remove_red_eye_outlined,
-                                color: Colors.white,
-                                size: 18,
-                              ),
-                              const SizedBox(width: 6),
-                              Text(
-                                '${item.viewCount}',
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ],
+                          child: Text(
+                            item.text,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 15,
+                            ),
                           ),
                         ),
-                      ),
-                  ],
+                      if (item.isMine)
+                        InkWell(
+                          onTap: _showViewers,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 8,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.black45,
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(
+                                  Icons.remove_red_eye_outlined,
+                                  color: Colors.white,
+                                  size: 18,
+                                ),
+                                const SizedBox(width: 6),
+                                Text(
+                                  '${item.viewCount}',
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        )
+                      else
+                        InkWell(
+                          onTap: _replyToCurrent,
+                          borderRadius: BorderRadius.circular(24),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 18,
+                              vertical: 10,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.black45,
+                              borderRadius: BorderRadius.circular(24),
+                              border: Border.all(color: Colors.white30),
+                            ),
+                            child: const Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.reply,
+                                  color: Colors.white,
+                                  size: 18,
+                                ),
+                                SizedBox(width: 6),
+                                Text(
+                                  'Balas status',
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
-              ),
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _StatusReplySheet extends StatefulWidget {
+  final String ownerName;
+  final StatusItem item;
+  final Random random;
+
+  const _StatusReplySheet({
+    required this.ownerName,
+    required this.item,
+    required this.random,
+  });
+
+  @override
+  State<_StatusReplySheet> createState() => _StatusReplySheetState();
+}
+
+class _StatusReplySheetState extends State<_StatusReplySheet> {
+  final _controller = TextEditingController();
+  bool _sending = false;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> _sendReply() async {
+    final text = _controller.text.trim();
+    if (text.isEmpty || _sending) return;
+    setState(() => _sending = true);
+
+    final item = widget.item;
+    final preview = item.text.trim();
+    final shortPreview =
+        preview.length > 60 ? '${preview.substring(0, 60)}...' : preview;
+    final fullBody = StatusReplyPreview.encode(
+      statusId: item.id,
+      userId: item.userId,
+      type: item.isImage ? 'image' : 'text',
+      preview: shortPreview,
+      backgroundColor: item.isImage ? null : item.backgroundColor,
+      imagePath: item.isImage ? item.imagePath : null,
+      replyText: text,
+    );
+    final clientId =
+        '${DateTime.now().microsecondsSinceEpoch}-${widget.random.nextInt(1 << 32)}';
+
+    try {
+      final chat = await ApiService.openChat(item.userId);
+      await ApiService.sendMessage(chat.id, fullBody, clientId);
+      if (!mounted) return;
+      Navigator.pop(context, true);
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() => _sending = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Gagal membalas: ${e.message}')),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        16,
+        12,
+        16,
+        MediaQuery.of(context).viewInsets.bottom + 12,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Balas status ${widget.ownerName}',
+            style: const TextStyle(
+              fontWeight: FontWeight.w600,
+              fontSize: 14,
+            ),
+          ),
+          if (widget.item.text.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text(
+              widget.item.text,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: Colors.black54, fontSize: 13),
+            ),
+          ],
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _controller,
+                  autofocus: true,
+                  minLines: 1,
+                  maxLines: 4,
+                  maxLength: 500,
+                  textCapitalization: TextCapitalization.sentences,
+                  decoration: InputDecoration(
+                    hintText: 'Ketik balasan...',
+                    counterText: '',
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(24),
+                    ),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 10,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              FloatingActionButton.small(
+                backgroundColor: ChatColors.primary,
+                foregroundColor: Colors.white,
+                onPressed: _sending ? null : _sendReply,
+                child: _sending
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : const Icon(Icons.send),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
