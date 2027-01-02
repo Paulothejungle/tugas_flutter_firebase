@@ -165,6 +165,7 @@ class _ChatListScreenState extends State<ChatListScreen> {
                     : last.isDeleted
                         ? 'Pesan telah dihapus'
                         : (StatusReplyPreview.tryParse(last.body)?.replyText ??
+                            ForwardedMessage.tryParse(last.body) ??
                             last.body),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,

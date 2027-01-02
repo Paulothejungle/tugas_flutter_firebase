@@ -290,3 +290,18 @@ class StatusReplyPreview {
   }
 }
 
+/// Penanda pesan diteruskan (forwarded) ala WhatsApp.
+class ForwardedMessage {
+  static const prefix = '[[FORWARDED]]\n';
+
+  static String encode(String text) {
+    final clean = tryParse(text) ?? text;
+    return '$prefix$clean';
+  }
+
+  static String? tryParse(String rawBody) {
+    if (!rawBody.startsWith(prefix)) return null;
+    return rawBody.substring(prefix.length);
+  }
+}
+

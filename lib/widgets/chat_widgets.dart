@@ -63,14 +63,18 @@ class StatusTick extends StatelessWidget {
 class MessageBubble extends StatelessWidget {
   final ChatMessage message;
   final MessageStatus? status; // hanya untuk pesan kita
+  final bool selected;
+  final VoidCallback? onTap;
   final VoidCallback? onRetry; // diisi jika status gagal
-  final VoidCallback? onLongPress; // untuk aksi pesan (misal edit / salin)
+  final VoidCallback? onLongPress; // untuk aksi pesan (misal pilih / edit)
   final void Function(StatusReplyPreview reply)? onTapStatusReply;
 
   const MessageBubble({
     super.key,
     required this.message,
     this.status,
+    this.selected = false,
+    this.onTap,
     this.onRetry,
     this.onLongPress,
     this.onTapStatusReply,
@@ -81,7 +85,10 @@ class MessageBubble extends StatelessWidget {
     final mine = message.isMine;
     final statusReply =
         message.isDeleted ? null : StatusReplyPreview.tryParse(message.body);
-    final displayBody = statusReply?.replyText ?? message.body;
+    final forwardedText =
+        message.isDeleted ? null : ForwardedMessage.tryParse(message.body);
+    final displayBody =
+        statusReply?.replyText ?? forwardedText ?? message.body;
 
     final bubble = Container(
       constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.78),
@@ -106,6 +113,28 @@ class MessageBubble extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.end,
         mainAxisSize: MainAxisSize.min,
         children: [
+          if (forwardedText != null)
+            const Align(
+              alignment: Alignment.centerLeft,
+              child: Padding(
+                padding: EdgeInsets.only(bottom: 2),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.shortcut, size: 13, color: Colors.black54),
+                    SizedBox(width: 4),
+                    Text(
+                      'Diteruskan',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontStyle: FontStyle.italic,
+                        color: Colors.black54,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           if (statusReply != null)
             GestureDetector(
               onTap: onTapStatusReply == null
@@ -167,12 +196,19 @@ class MessageBubble extends StatelessWidget {
       ),
     );
  
-    return Align(
-      alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
-      child: GestureDetector(
-        onTap: status == MessageStatus.failed ? onRetry : null,
-        onLongPress: onLongPress,
-        child: bubble,
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onTap: onTap ?? (status == MessageStatus.failed ? onRetry : null),
+      onLongPress: onLongPress,
+      child: Container(
+        width: double.infinity,
+        color: selected
+            ? ChatColors.primary.withValues(alpha: 0.16)
+            : Colors.transparent,
+        child: Align(
+          alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
+          child: bubble,
+        ),
       ),
     );
   }

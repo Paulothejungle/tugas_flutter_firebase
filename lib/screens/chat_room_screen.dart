@@ -46,8 +46,14 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> with WidgetsBindingObse
 
   /// Urut dari yang LAMA ke yang BARU
   final List<ChatMessage> _messages = [];
+  final Set<int> _selectedIds = {};
   ChatMessage? _editingMessage;
   bool _savingEdit = false;
+
+  bool get _isSelecting => _selectedIds.isNotEmpty;
+  List<ChatMessage> get _selectedMessages => _messages
+      .where((m) => m.id != null && _selectedIds.contains(m.id))
+      .toList();
   int _deliveredUpTo = 0;
   int _readUpTo = 0;
   bool _hasMore = false;
@@ -250,10 +256,14 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> with WidgetsBindingObse
   }
 
   void _startEdit(ChatMessage message) {
+    final cleanText = StatusReplyPreview.tryParse(message.body)?.replyText ??
+        ForwardedMessage.tryParse(message.body) ??
+        message.body;
     setState(() {
+      _selectedIds.clear();
       _editingMessage = message;
-      _input.text = message.body;
-      _input.selection = TextSelection.collapsed(offset: message.body.length);
+      _input.text = cleanText;
+      _input.selection = TextSelection.collapsed(offset: cleanText.length);
     });
     _inputFocus.requestFocus();
   }
@@ -364,53 +374,148 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> with WidgetsBindingObse
     }
   }
 
-  void _showMessageActions(ChatMessage message) {
-    if (message.isDeleted) return;
-    final canEdit = message.isMine && message.id != null;
-    final canDelete = canEdit ||
-        (message.isMine && message.localStatus == MessageStatus.failed);
-    showModalBottomSheet<void>(
-      context: context,
-      builder: (ctx) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (canEdit)
-              ListTile(
-                leading: const Icon(Icons.edit_outlined),
-                title: const Text('Edit pesan'),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _startEdit(message);
-                },
-              ),
-            ListTile(
-              leading: const Icon(Icons.copy),
-              title: const Text('Salin teks'),
-              onTap: () {
-                Navigator.pop(ctx);
-                Clipboard.setData(ClipboardData(text: message.body));
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Pesan disalin')),
-                );
-              },
-            ),
-            if (canDelete)
-              ListTile(
-                leading: const Icon(Icons.delete_outline, color: Colors.red),
-                title: const Text(
-                  'Hapus pesan',
-                  style: TextStyle(color: Colors.red),
-                ),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _confirmDelete(message);
-                },
-              ),
-          ],
+  void _toggleSelection(ChatMessage message) {
+    if (message.id == null || message.isDeleted) return;
+    setState(() {
+      if (!_selectedIds.remove(message.id)) {
+        _selectedIds.add(message.id!);
+      }
+    });
+  }
+
+  void _clearSelection() {
+    setState(() => _selectedIds.clear());
+  }
+
+  String _cleanTextForCopyOrForward(ChatMessage m) {
+    return StatusReplyPreview.tryParse(m.body)?.replyText ??
+        ForwardedMessage.tryParse(m.body) ??
+        m.body;
+  }
+
+  void _copySelected() {
+    final items = _selectedMessages;
+    if (items.isEmpty) return;
+    final text = items.map(_cleanTextForCopyOrForward).join('\n');
+    Clipboard.setData(ClipboardData(text: text));
+    _clearSelection();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          items.length == 1
+              ? 'Pesan disalin'
+              : '${items.length} pesan disalin',
         ),
       ),
     );
+  }
+
+  Future<void> _deleteSelected() async {
+    final targets = _selectedMessages
+        .where((m) => m.isMine && m.id != null && !m.isDeleted)
+        .toList();
+    if (targets.isEmpty) return;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(
+          targets.length == 1
+              ? 'Hapus pesan?'
+              : 'Hapus ${targets.length} pesan?',
+        ),
+        content: const Text('Pesan yang dipilih akan dihapus.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Batal'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            child: const Text('Hapus'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    if (_editingMessage != null &&
+        targets.any((t) => t.id == _editingMessage!.id)) {
+      _cancelEdit();
+    }
+
+    try {
+      final results = await Future.wait(
+        targets.map((m) => ApiService.deleteMessage(widget.chatId, m.id!)),
+      );
+      if (!mounted) return;
+      final byId = {for (final r in results) r.id: r};
+      setState(() {
+        for (var i = 0; i < _messages.length; i++) {
+          final updated = byId[_messages[i].id];
+          if (updated != null) _messages[i] = updated;
+        }
+        _selectedIds.clear();
+      });
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Gagal menghapus pesan: ${e.message}')),
+      );
+    }
+  }
+
+  Future<void> _forwardSelected() async {
+    final items = _selectedMessages;
+    if (items.isEmpty) return;
+
+    final target = await showModalBottomSheet<ChatUser>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => const _ForwardContactSheet(),
+    );
+    if (target == null || !mounted) return;
+
+    try {
+      final chat = await ApiService.openChat(target.id);
+      for (final m in items) {
+        final clean = _cleanTextForCopyOrForward(m);
+        if (clean.trim().isEmpty) continue;
+        await ApiService.sendMessage(
+          chat.id,
+          ForwardedMessage.encode(clean),
+          _newClientId(),
+        );
+      }
+      if (!mounted) return;
+      _clearSelection();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            items.length == 1
+                ? 'Pesan diteruskan ke ${target.displayName}'
+                : '${items.length} pesan diteruskan ke ${target.displayName}',
+          ),
+        ),
+      );
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Gagal meneruskan pesan: ${e.message}')),
+      );
+    }
+  }
+
+  void _onLongPressMessage(ChatMessage message) {
+    if (message.isDeleted) return;
+    if (message.id == null) {
+      if (message.isMine && message.localStatus == MessageStatus.failed) {
+        _confirmDelete(message);
+      }
+      return;
+    }
+    _toggleSelection(message);
   }
 
   Future<void> _confirmDelete(ChatMessage message) async {
@@ -501,20 +606,66 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> with WidgetsBindingObse
  
   @override
   Widget build(BuildContext context) {
+    final selected = _selectedMessages;
+    final canEditSingle = selected.length == 1 && selected.first.isMine;
+    final canDeleteSelected =
+        selected.isNotEmpty && selected.every((m) => m.isMine);
+
     return Scaffold(
       backgroundColor: ChatColors.background,
-      appBar: AppBar(
-        backgroundColor: ChatColors.primary,
-        foregroundColor: Colors.white,
-        titleSpacing: 0,
-        title: Row(
-          children: [
-            ChatAvatar(name: widget.title, seed: widget.avatarSeed, radius: 18),
-            const SizedBox(width: 10),
-            Expanded(child: Text(widget.title, overflow: TextOverflow.ellipsis)),
-          ],
-        ),
-      ),
+      appBar: _isSelecting
+          ? AppBar(
+              backgroundColor: ChatColors.primary,
+              foregroundColor: Colors.white,
+              leading: IconButton(
+                icon: const Icon(Icons.close),
+                tooltip: 'Batal pilih',
+                onPressed: _clearSelection,
+              ),
+              title: Text('${selected.length} dipilih'),
+              actions: [
+                if (canEditSingle)
+                  IconButton(
+                    icon: const Icon(Icons.edit_outlined),
+                    tooltip: 'Edit pesan',
+                    onPressed: () => _startEdit(selected.first),
+                  ),
+                IconButton(
+                  icon: const Icon(Icons.copy),
+                  tooltip: 'Salin',
+                  onPressed: _copySelected,
+                ),
+                IconButton(
+                  icon: const Icon(Icons.shortcut),
+                  tooltip: 'Teruskan',
+                  onPressed: _forwardSelected,
+                ),
+                if (canDeleteSelected)
+                  IconButton(
+                    icon: const Icon(Icons.delete_outline),
+                    tooltip: 'Hapus',
+                    onPressed: _deleteSelected,
+                  ),
+              ],
+            )
+          : AppBar(
+              backgroundColor: ChatColors.primary,
+              foregroundColor: Colors.white,
+              titleSpacing: 0,
+              title: Row(
+                children: [
+                  ChatAvatar(
+                    name: widget.title,
+                    seed: widget.avatarSeed,
+                    radius: 18,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(widget.title, overflow: TextOverflow.ellipsis),
+                  ),
+                ],
+              ),
+            ),
       body: Column(
         children: [
           Expanded(child: _buildMessages()),
@@ -555,12 +706,15 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> with WidgetsBindingObse
       if (i == 0 || !hariSama(_messages[i - 1].createdAt, m.createdAt)) {
         rows.add(DateChip(date: m.createdAt));
       }
+      final isSelected = m.id != null && _selectedIds.contains(m.id);
       rows.add(MessageBubble(
         message: m,
         status: m.isMine ? m.statusWith(deliveredUpTo: _deliveredUpTo, readUpTo: _readUpTo) : null,
+        selected: isSelected,
+        onTap: _isSelecting ? () => _toggleSelection(m) : null,
         onRetry: () => _retry(m),
-        onLongPress: () => _showMessageActions(m),
-        onTapStatusReply: _openStatusFromReply,
+        onLongPress: () => _onLongPressMessage(m),
+        onTapStatusReply: _isSelecting ? null : _openStatusFromReply,
       ));
     }
     if (_loadingOlder) {
@@ -680,6 +834,110 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> with WidgetsBindingObse
                 ),
               ],
             ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Bottom sheet untuk memilih kontak tujuan saat meneruskan pesan.
+class _ForwardContactSheet extends StatefulWidget {
+  const _ForwardContactSheet();
+
+  @override
+  State<_ForwardContactSheet> createState() => _ForwardContactSheetState();
+}
+
+class _ForwardContactSheetState extends State<_ForwardContactSheet> {
+  final _search = TextEditingController();
+  List<ChatUser> _contacts = [];
+  bool _loading = true;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load([String query = '']) async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final list = await ApiService.getContacts(search: query);
+      if (!mounted) return;
+      setState(() {
+        _contacts = list;
+        _loading = false;
+      });
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = e.message;
+        _loading = false;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: MediaQuery.of(context).size.height * 0.7,
+      child: Column(
+        children: [
+          const Padding(
+            padding: EdgeInsets.fromLTRB(16, 14, 16, 8),
+            child: Text(
+              'Teruskan ke...',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+            child: TextField(
+              controller: _search,
+              onChanged: _load,
+              decoration: InputDecoration(
+                hintText: 'Cari nama / email / NIM...',
+                prefixIcon: const Icon(Icons.search),
+                isDense: true,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(24),
+                ),
+              ),
+            ),
+          ),
+          Expanded(
+            child: _loading
+                ? const Center(child: CircularProgressIndicator())
+                : _error != null
+                    ? Center(child: Text(_error!))
+                    : _contacts.isEmpty
+                        ? const Center(child: Text('Kontak tidak ditemukan'))
+                        : ListView.builder(
+                            itemCount: _contacts.length,
+                            itemBuilder: (_, i) {
+                              final u = _contacts[i];
+                              return ListTile(
+                                leading: ChatAvatar(
+                                  name: u.displayName,
+                                  seed: u.id,
+                                ),
+                                title: Text(u.displayName),
+                                subtitle: Text(u.email),
+                                onTap: () => Navigator.pop(context, u),
+                              );
+                            },
+                          ),
           ),
         ],
       ),

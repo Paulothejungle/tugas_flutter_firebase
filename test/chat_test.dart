@@ -102,6 +102,13 @@ void main() {
       );
       expect(StatusReplyPreview.tryParse('Pesan biasa'), isNull);
     });
+
+    test('ForwardedMessage encode & tryParse', () {
+      final encoded = ForwardedMessage.encode('Halo teman');
+      expect(ForwardedMessage.tryParse(encoded), 'Halo teman');
+      expect(ForwardedMessage.encode(encoded), encoded);
+      expect(ForwardedMessage.tryParse('Biasa'), isNull);
+    });
   });
  
   test('Conversation.fromJson + status pesan terakhir', () {
