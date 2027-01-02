@@ -426,6 +426,15 @@ class ApiService {
     );
   }
 
+  /// DELETE /api/me/chats/{id}/messages/{messageId}
+  /// Hapus pesan milik sendiri.
+  static Future<void> deleteMessage(int chatId, int messageId) async {
+    await _send(
+      'DELETE',
+      '/me/chats/$chatId/messages/$messageId',
+    );
+  }
+
   /// PATCH /api/me/chats/{id}/read
   /// Tandai seluruh pesan dalam chat sudah dibaca.
   static Future<void> markChatRead(int chatId) async {

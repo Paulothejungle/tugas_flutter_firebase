@@ -299,6 +299,8 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> with WidgetsBindingObse
 
   void _showMessageActions(ChatMessage message) {
     final canEdit = message.isMine && message.id != null;
+    final canDelete = canEdit ||
+        (message.isMine && message.localStatus == MessageStatus.failed);
     showModalBottomSheet<void>(
       context: context,
       builder: (ctx) => SafeArea(
@@ -325,10 +327,66 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> with WidgetsBindingObse
                 );
               },
             ),
+            if (canDelete)
+              ListTile(
+                leading: const Icon(Icons.delete_outline, color: Colors.red),
+                title: const Text(
+                  'Hapus pesan',
+                  style: TextStyle(color: Colors.red),
+                ),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _confirmDelete(message);
+                },
+              ),
           ],
         ),
       ),
     );
+  }
+
+  Future<void> _confirmDelete(ChatMessage message) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Hapus pesan?'),
+        content: const Text('Pesan ini akan dihapus secara permanen.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Batal'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            child: const Text('Hapus'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    if (message.id == null) {
+      setState(() => _messages.remove(message));
+      return;
+    }
+
+    if (_editingMessage?.id == message.id) {
+      _cancelEdit();
+    }
+
+    try {
+      await ApiService.deleteMessage(widget.chatId, message.id!);
+      if (!mounted) return;
+      setState(() {
+        _messages.removeWhere((m) => m.id == message.id);
+      });
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Gagal menghapus pesan: ${e.message}')),
+      );
+    }
   }
  
   /// 2. Kirim ke server. Berhasil → ganti dengan versi server. Gagal → status ⚠️.
