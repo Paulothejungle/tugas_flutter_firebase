@@ -54,6 +54,7 @@ class ChatMessage {
   final String? clientId;
   final DateTime createdAt;
   final DateTime? editedAt;
+  final DateTime? deletedAt;
   final bool isMine;
 
   /// Hanya untuk pesan yang sedang/gagal dikirim (status lain dihitung dari server)
@@ -68,23 +69,28 @@ class ChatMessage {
     this.clientId,
     required this.createdAt,
     this.editedAt,
+    this.deletedAt,
     required this.isMine,
     this.localStatus,
   });
 
   bool get isEdited => editedAt != null;
+  bool get isDeleted => deletedAt != null;
 
   factory ChatMessage.fromJson(Map<String, dynamic> json) => ChatMessage(
         id: json['id'] as int,
         conversationId: json['conversation_id'] as int,
         senderId: json['sender_id'] as int,
         senderName: json['sender_name'] as String?,
-        body: json['body'] as String,
+        body: json['body'] as String? ?? '',
         clientId: json['client_id'] as String?,
         createdAt: DateTime.parse(json['created_at'] as String),
         editedAt: json['edited_at'] == null
             ? null
             : DateTime.parse(json['edited_at'] as String),
+        deletedAt: json['deleted_at'] == null
+            ? null
+            : DateTime.parse(json['deleted_at'] as String),
         isMine: json['is_mine'] as bool? ?? false,
       );
  
@@ -107,6 +113,7 @@ class ChatMessage {
   ChatMessage copyWith({
     String? body,
     DateTime? editedAt,
+    DateTime? deletedAt,
     MessageStatus? localStatus,
   }) =>
       ChatMessage(
@@ -118,6 +125,7 @@ class ChatMessage {
         clientId: clientId,
         createdAt: createdAt,
         editedAt: editedAt ?? this.editedAt,
+        deletedAt: deletedAt ?? this.deletedAt,
         isMine: isMine,
         localStatus: localStatus,
       );

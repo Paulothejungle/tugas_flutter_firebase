@@ -427,11 +427,15 @@ class ApiService {
   }
 
   /// DELETE /api/me/chats/{id}/messages/{messageId}
-  /// Hapus pesan milik sendiri.
-  static Future<void> deleteMessage(int chatId, int messageId) async {
-    await _send(
+  /// Hapus pesan milik sendiri (soft delete).
+  static Future<ChatMessage> deleteMessage(int chatId, int messageId) async {
+    final json = await _send(
       'DELETE',
       '/me/chats/$chatId/messages/$messageId',
+    );
+
+    return ChatMessage.fromJson(
+      json['data'] as Map<String, dynamic>,
     );
   }
 

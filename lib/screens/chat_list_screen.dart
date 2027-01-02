@@ -146,10 +146,19 @@ class _ChatListScreenState extends State<ChatListScreen> {
         children: [
           if (status != null) ...[StatusTick(status: status), const SizedBox(width: 3)],
           Expanded(
-            child: Text(last?.body ?? '',
+            child: Text(
+                last == null
+                    ? ''
+                    : last.isDeleted
+                        ? 'Pesan telah dihapus'
+                        : last.body,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontWeight: unread ? FontWeight.w600 : FontWeight.normal)),
+                style: TextStyle(
+                  fontStyle: (last?.isDeleted ?? false) ? FontStyle.italic : FontStyle.normal,
+                  color: (last?.isDeleted ?? false) ? Colors.black54 : null,
+                  fontWeight: unread ? FontWeight.w600 : FontWeight.normal,
+                )),
           ),
         ],
       ),

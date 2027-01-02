@@ -102,13 +102,33 @@ class MessageBubble extends StatelessWidget {
         children: [
           Align(
             alignment: Alignment.centerLeft,
-            child: Text(message.body, style: const TextStyle(fontSize: 15.5)),
+            child: message.isDeleted
+                ? Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.block, size: 15, color: Colors.black45),
+                      const SizedBox(width: 5),
+                      Flexible(
+                        child: Text(
+                          mine
+                              ? 'Anda telah menghapus pesan ini'
+                              : 'Pesan telah dihapus',
+                          style: const TextStyle(
+                            fontSize: 14.5,
+                            fontStyle: FontStyle.italic,
+                            color: Colors.black54,
+                          ),
+                        ),
+                      ),
+                    ],
+                  )
+                : Text(message.body, style: const TextStyle(fontSize: 15.5)),
           ),
           const SizedBox(height: 2),
           Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              if (message.isEdited) ...[
+              if (!message.isDeleted && message.isEdited) ...[
                 const Text(
                   'Diedit',
                   style: TextStyle(

@@ -298,6 +298,7 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> with WidgetsBindingObse
   }
 
   void _showMessageActions(ChatMessage message) {
+    if (message.isDeleted) return;
     final canEdit = message.isMine && message.id != null;
     final canDelete = canEdit ||
         (message.isMine && message.localStatus == MessageStatus.failed);
@@ -376,10 +377,11 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> with WidgetsBindingObse
     }
 
     try {
-      await ApiService.deleteMessage(widget.chatId, message.id!);
+      final deleted = await ApiService.deleteMessage(widget.chatId, message.id!);
       if (!mounted) return;
       setState(() {
-        _messages.removeWhere((m) => m.id == message.id);
+        final i = _messages.indexWhere((m) => m.id == deleted.id);
+        if (i >= 0) _messages[i] = deleted;
       });
     } on ApiException catch (e) {
       if (!mounted) return;

@@ -45,6 +45,24 @@ void main() {
       expect(updated.body, 'Diubah');
       expect(updated.isEdited, isTrue);
     });
+
+    test('fromJson & copyWith mendukung soft delete pesan', () {
+      final deletedJson = {
+        ...json,
+        'body': '',
+        'deleted_at': '2026-12-21T14:20:00',
+      };
+      final deleted = ChatMessage.fromJson(deletedJson);
+      expect(deleted.body, '');
+      expect(deleted.deletedAt, DateTime(2026, 12, 21, 14, 20));
+      expect(deleted.isDeleted, isTrue);
+
+      final localDeleted = ChatMessage.fromJson(json).copyWith(
+        body: '',
+        deletedAt: DateTime(2026, 12, 21, 14, 25),
+      );
+      expect(localDeleted.isDeleted, isTrue);
+    });
  
     test('status centang dihitung dari progres lawan', () {
       final m = ChatMessage.fromJson(json);
