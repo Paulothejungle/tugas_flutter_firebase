@@ -211,6 +211,74 @@ class ApiService {
     );
   }
 
+  /// POST /api/me/photo — unggah foto profil baru.
+  static Future<UserProfile> uploadProfilePhoto(File imageFile) async {
+    final json = await _postMultipart(
+      '/me/photo',
+      fieldName: 'photo',
+      file: imageFile,
+    );
+    return UserProfile.fromJson(json['data'] as Map<String, dynamic>);
+  }
+
+  /// DELETE /api/me/photo — hapus foto profil.
+  static Future<UserProfile> deleteProfilePhoto() async {
+    final json = await _send('DELETE', '/me/photo');
+    return UserProfile.fromJson(json['data'] as Map<String, dynamic>);
+  }
+
+  static Future<Map<String, dynamic>> _postMultipart(
+    String path, {
+    required String fieldName,
+    required File file,
+    Map<String, String> fields = const {},
+  }) async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) {
+      throw ApiException('Anda belum login', statusCode: 401);
+    }
+    final idToken = await user.getIdToken();
+    if (idToken == null) {
+      throw ApiException('Gagal mendapatkan Firebase ID Token', statusCode: 401);
+    }
+
+    final url = Uri.parse('${ApiConfig.baseUrl}$path');
+    final request = http.MultipartRequest('POST', url)
+      ..headers['Authorization'] = 'Bearer $idToken'
+      ..headers['Accept'] = 'application/json'
+      ..fields.addAll(fields)
+      ..files.add(await http.MultipartFile.fromPath(fieldName, file.path));
+
+    http.StreamedResponse streamed;
+    try {
+      streamed = await request.send().timeout(const Duration(seconds: 30));
+    } on TimeoutException {
+      throw ApiException('Upload gambar terlalu lama. Coba lagi nanti.');
+    } on http.ClientException catch (e) {
+      throw ApiException('Gagal mengunggah file: ${e.message}');
+    }
+
+    final body = await streamed.stream.bytesToString();
+    Map<String, dynamic> json;
+    try {
+      json = jsonDecode(body) as Map<String, dynamic>;
+    } catch (_) {
+      throw ApiException(
+        'Respons server bukan JSON (status ${streamed.statusCode})',
+        statusCode: streamed.statusCode,
+      );
+    }
+
+    if (json['success'] != true) {
+      throw ApiException(
+        json['message']?.toString() ?? 'Permintaan gagal',
+        statusCode: streamed.statusCode,
+      );
+    }
+
+    return json;
+  }
+
   // ================================================================
   // BAGIAN 3 — FCM DEVICE
   // ================================================================
@@ -517,49 +585,12 @@ class ApiService {
     required File imageFile,
     String caption = '',
   }) async {
-    final user = FirebaseAuth.instance.currentUser;
-    if (user == null) {
-      throw ApiException('Anda belum login', statusCode: 401);
-    }
-    final idToken = await user.getIdToken();
-    if (idToken == null) {
-      throw ApiException('Gagal mendapatkan Firebase ID Token', statusCode: 401);
-    }
-
-    final url = Uri.parse('${ApiConfig.baseUrl}/me/statuses');
-    final request = http.MultipartRequest('POST', url)
-      ..headers['Authorization'] = 'Bearer $idToken'
-      ..headers['Accept'] = 'application/json'
-      ..fields['text'] = caption
-      ..files.add(await http.MultipartFile.fromPath('image', imageFile.path));
-
-    http.StreamedResponse streamed;
-    try {
-      streamed = await request.send().timeout(const Duration(seconds: 30));
-    } on TimeoutException {
-      throw ApiException('Upload gambar terlalu lama. Coba lagi nanti.');
-    } on http.ClientException catch (e) {
-      throw ApiException('Gagal mengunggah status: ${e.message}');
-    }
-
-    final body = await streamed.stream.bytesToString();
-    Map<String, dynamic> json;
-    try {
-      json = jsonDecode(body) as Map<String, dynamic>;
-    } catch (_) {
-      throw ApiException(
-        'Respons server bukan JSON (status ${streamed.statusCode})',
-        statusCode: streamed.statusCode,
-      );
-    }
-
-    if (json['success'] != true) {
-      throw ApiException(
-        json['message']?.toString() ?? 'Gagal membuat status foto',
-        statusCode: streamed.statusCode,
-      );
-    }
-
+    final json = await _postMultipart(
+      '/me/statuses',
+      fieldName: 'image',
+      file: imageFile,
+      fields: {'text': caption},
+    );
     return StatusItem.fromJson(json['data'] as Map<String, dynamic>);
   }
 

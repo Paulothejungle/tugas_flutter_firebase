@@ -20,12 +20,14 @@ class ChatRoomScreen extends StatefulWidget {
   final int chatId;
   final String title;
   final int avatarSeed;
- 
+  final String? avatarPhotoUrl;
+
   const ChatRoomScreen({
     super.key,
     required this.chatId,
     required this.title,
     this.avatarSeed = 0,
+    this.avatarPhotoUrl,
   });
  
   /// Chat yang sedang dibuka di layar. NotificationService memakai ini
@@ -351,7 +353,7 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> with WidgetsBindingObse
                 builder: (_) => StatusViewerScreen(
                   title: group.user.displayName,
                   avatarSeed: group.user.id,
-                  photoUrl: group.user.photoUrl,
+                  photoUrl: group.user.resolvedPhotoUrl,
                   items: [s],
                 ),
               ),
@@ -658,6 +660,7 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> with WidgetsBindingObse
                     name: widget.title,
                     seed: widget.avatarSeed,
                     radius: 18,
+                    photoUrl: widget.avatarPhotoUrl,
                   ),
                   const SizedBox(width: 10),
                   Expanded(
@@ -931,6 +934,7 @@ class _ForwardContactSheetState extends State<_ForwardContactSheet> {
                                 leading: ChatAvatar(
                                   name: u.displayName,
                                   seed: u.id,
+                                  photoUrl: u.resolvedPhotoUrl,
                                 ),
                                 title: Text(u.displayName),
                                 subtitle: Text(u.email),

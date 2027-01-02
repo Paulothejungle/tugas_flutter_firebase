@@ -54,6 +54,7 @@ class _ContactsScreenState extends State<ContactsScreen> {
             chatId: chat.id,
             title: chat.title,
             avatarSeed: user.id,
+            avatarPhotoUrl: user.resolvedPhotoUrl,
           ),
         ),
       );
@@ -107,7 +108,11 @@ class _ContactsScreenState extends State<ContactsScreen> {
                     final u = users[i];
                     final info = [u.nim, u.prodi].whereType<String>().join(' • ');
                     return ListTile(
-                      leading: ChatAvatar(name: u.displayName, seed: u.id),
+                      leading: ChatAvatar(
+                        name: u.displayName,
+                        seed: u.id,
+                        photoUrl: u.resolvedPhotoUrl,
+                      ),
                       title: Text(u.displayName),
                       subtitle: Text(info.isEmpty ? u.email : info),
                       trailing: u.role == 'mahasiswa'

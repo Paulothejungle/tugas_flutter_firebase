@@ -279,13 +279,13 @@ class _StatusScreenState extends State<StatusScreen> {
       onTap: () => _openViewer(
         title: group.user.displayName,
         avatarSeed: group.user.id,
-        photoUrl: group.user.photoUrl,
+        photoUrl: group.user.resolvedPhotoUrl,
         items: group.items,
       ),
       leading: _StatusAvatar(
         name: group.user.displayName,
         seed: group.user.id,
-        photoUrl: group.user.photoUrl,
+        photoUrl: group.user.resolvedPhotoUrl,
         hasRing: true,
         isUnviewed: hasRing,
         previewItem: latest,

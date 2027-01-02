@@ -40,7 +40,8 @@ class RecentActivity {
             kind: ActivityKind.chat,
             time: c.lastMessage!.createdAt,
             title: c.title,
-            subtitle: '${c.lastMessage!.isMine ? 'Anda: ' : ''}${c.lastMessage!.body}',
+            subtitle:
+                '${c.lastMessage!.isMine ? 'Anda: ' : ''}${_cleanChatPreview(c.lastMessage!)}',
             unread: c.unreadCount > 0,
             chat: c,
           ),
@@ -56,6 +57,13 @@ class RecentActivity {
     ];
     all.sort((a, b) => b.time.compareTo(a.time)); // terbaru dulu
     return all.take(limit).toList();
+  }
+
+  static String _cleanChatPreview(ChatMessage m) {
+    if (m.isDeleted) return 'Pesan telah dihapus';
+    return StatusReplyPreview.tryParse(m.body)?.replyText ??
+        ForwardedMessage.tryParse(m.body) ??
+        m.body;
   }
 }
 

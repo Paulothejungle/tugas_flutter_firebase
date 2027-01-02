@@ -43,6 +43,15 @@ class ChatUser {
       );
  
   String get displayName => name ?? email;
+
+  String? get resolvedPhotoUrl {
+    if (photoUrl == null || photoUrl!.isEmpty) return null;
+    if (photoUrl!.startsWith('http://') || photoUrl!.startsWith('https://')) {
+      return photoUrl;
+    }
+    final base = Uri.parse(ApiConfig.baseUrl);
+    return '${base.scheme}://${base.authority}$photoUrl';
+  }
 }
  
 /// Satu pesan.

@@ -1,3 +1,5 @@
+import 'package:flutter_firebase/api/api_config.dart';
+
 /// Model data user dari backend (tabel `users` di MySQL).
 ///
 /// JSON dari API:
@@ -51,7 +53,15 @@ class UserProfile {
  
   /// Profil dianggap lengkap jika NIM & prodi sudah diisi.
   bool get isComplete => nim != null && prodi != null;
- 
+
   String get displayName => name ?? email;
 
+  String? get resolvedPhotoUrl {
+    if (photoUrl == null || photoUrl!.isEmpty) return null;
+    if (photoUrl!.startsWith('http://') || photoUrl!.startsWith('https://')) {
+      return photoUrl;
+    }
+    final base = Uri.parse(ApiConfig.baseUrl);
+    return '${base.scheme}://${base.authority}$photoUrl';
+  }
 }

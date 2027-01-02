@@ -22,6 +22,15 @@ class StatusUser {
       );
 
   String get displayName => (name != null && name!.trim().isNotEmpty) ? name! : email;
+
+  String? get resolvedPhotoUrl {
+    if (photoUrl == null || photoUrl!.isEmpty) return null;
+    if (photoUrl!.startsWith('http://') || photoUrl!.startsWith('https://')) {
+      return photoUrl;
+    }
+    final base = Uri.parse(ApiConfig.baseUrl);
+    return '${base.scheme}://${base.authority}$photoUrl';
+  }
 }
 
 class StatusItem {

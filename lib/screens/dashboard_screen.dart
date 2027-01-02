@@ -183,6 +183,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           chatId: c.id,
           title: c.title,
           avatarSeed: c.peer?.id ?? c.id,
+          avatarPhotoUrl: c.peer?.resolvedPhotoUrl,
         ),
       );
     }
@@ -526,7 +527,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   // HEADER
 
   Widget _header(UserProfile p) {
-    final photo = p.photoUrl ?? widget.user.photoURL;
+    final photo = p.resolvedPhotoUrl ?? widget.user.photoURL;
     final firstName = p.displayName.split(' ').first;
 
     return InkWell(
@@ -534,16 +535,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
       onTap: () => _openProfile(p),
       child: Row(
         children: [
-          photo != null
-              ? CircleAvatar(
-                  radius: 30,
-                  backgroundImage: NetworkImage(photo),
-                )
-              : ChatAvatar(
-                  name: p.displayName,
-                  seed: p.id,
-                  radius: 30,
-                ),
+          ChatAvatar(
+            name: p.displayName,
+            seed: p.id,
+            radius: 30,
+            photoUrl: photo,
+          ),
           const SizedBox(width: 14),
           Expanded(
             child: Column(

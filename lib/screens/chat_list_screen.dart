@@ -65,6 +65,7 @@ class _ChatListScreenState extends State<ChatListScreen> {
           chatId: c.id,
           title: c.title,
           avatarSeed: c.peer?.id ?? c.id,
+          avatarPhotoUrl: c.peer?.resolvedPhotoUrl,
         ),
       ),
     );
@@ -150,7 +151,11 @@ class _ChatListScreenState extends State<ChatListScreen> {
  
     return ListTile(
       onTap: () => _open(c),
-      leading: ChatAvatar(name: c.title, seed: c.peer?.id ?? c.id),
+      leading: ChatAvatar(
+        name: c.title,
+        seed: c.peer?.id ?? c.id,
+        photoUrl: c.peer?.resolvedPhotoUrl,
+      ),
       title: Text(c.title,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_firebase/api/api_config.dart';
 import 'package:flutter_firebase/models/chat.dart';
 import 'package:flutter_firebase/utils/chat_format.dart';
  
@@ -14,27 +15,56 @@ class ChatColors {
   static const readTick = Color(0xFF34B7F1); // centang biru
 } 
  
-/// Avatar bulat berisi huruf pertama nama, warnanya tetap per user.
+/// Avatar bulat berisi foto profil (jika ada) atau huruf pertama nama.
 class ChatAvatar extends StatelessWidget {
   final String name;
   final int seed;
   final double radius;
- 
-  const ChatAvatar({super.key, required this.name, required this.seed, this.radius = 24});
- 
+  final String? photoUrl;
+
+  const ChatAvatar({
+    super.key,
+    required this.name,
+    required this.seed,
+    this.radius = 24,
+    this.photoUrl,
+  });
+
   static const _colors = [
     Colors.teal, Colors.indigo, Colors.orange, Colors.purple,
     Colors.blueGrey, Colors.pink, Colors.green, Colors.brown,
   ];
- 
+
+  String? get _resolvedUrl {
+    if (photoUrl == null || photoUrl!.isEmpty) return null;
+    if (photoUrl!.startsWith('http://') || photoUrl!.startsWith('https://')) {
+      return photoUrl;
+    }
+    final base = Uri.parse(ApiConfig.baseUrl);
+    return '${base.scheme}://${base.authority}$photoUrl';
+  }
+
   @override
   Widget build(BuildContext context) {
-    return CircleAvatar(
+    final letter = CircleAvatar(
       radius: radius,
       backgroundColor: _colors[seed % _colors.length],
       child: Text(
         name.isEmpty ? '?' : name[0].toUpperCase(),
         style: TextStyle(color: Colors.white, fontSize: radius * 0.8),
+      ),
+    );
+    final url = _resolvedUrl;
+    if (url == null) return letter;
+    return ClipOval(
+      child: SizedBox(
+        width: radius * 2,
+        height: radius * 2,
+        child: Image.network(
+          url,
+          fit: BoxFit.cover,
+          errorBuilder: (_, _, _) => letter,
+        ),
       ),
     );
   }
