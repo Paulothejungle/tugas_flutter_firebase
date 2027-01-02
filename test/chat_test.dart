@@ -23,6 +23,27 @@ void main() {
       expect(m.body, 'Halo 👋');
       expect(m.isMine, isTrue);
       expect(m.createdAt, DateTime(2026, 12, 21, 14, 5));
+      expect(m.editedAt, isNull);
+      expect(m.isEdited, isFalse);
+    });
+
+    test('fromJson & copyWith mendukung edit pesan', () {
+      final editedJson = {
+        ...json,
+        'body': 'Halo semua 👋',
+        'edited_at': '2026-12-21T14:10:00',
+      };
+      final edited = ChatMessage.fromJson(editedJson);
+      expect(edited.body, 'Halo semua 👋');
+      expect(edited.editedAt, DateTime(2026, 12, 21, 14, 10));
+      expect(edited.isEdited, isTrue);
+
+      final updated = ChatMessage.fromJson(json).copyWith(
+        body: 'Diubah',
+        editedAt: DateTime(2026, 12, 21, 14, 15),
+      );
+      expect(updated.body, 'Diubah');
+      expect(updated.isEdited, isTrue);
     });
  
     test('status centang dihitung dari progres lawan', () {

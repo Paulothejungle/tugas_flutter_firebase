@@ -64,8 +64,15 @@ class MessageBubble extends StatelessWidget {
   final ChatMessage message;
   final MessageStatus? status; // hanya untuk pesan kita
   final VoidCallback? onRetry; // diisi jika status gagal
- 
-  const MessageBubble({super.key, required this.message, this.status, this.onRetry});
+  final VoidCallback? onLongPress; // untuk aksi pesan (misal edit / salin)
+
+  const MessageBubble({
+    super.key,
+    required this.message,
+    this.status,
+    this.onRetry,
+    this.onLongPress,
+  });
  
   @override
   Widget build(BuildContext context) {
@@ -101,6 +108,17 @@ class MessageBubble extends StatelessWidget {
           Row(
             mainAxisSize: MainAxisSize.min,
             children: [
+              if (message.isEdited) ...[
+                const Text(
+                  'Diedit',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontStyle: FontStyle.italic,
+                    color: Colors.black54,
+                  ),
+                ),
+                const SizedBox(width: 4),
+              ],
               Text(formatJam(message.createdAt),
                   style: const TextStyle(fontSize: 11, color: Colors.black54)),
               if (mine && status != null) ...[
@@ -118,9 +136,11 @@ class MessageBubble extends StatelessWidget {
  
     return Align(
       alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
-      child: status == MessageStatus.failed
-          ? GestureDetector(onTap: onRetry, child: bubble)
-          : bubble,
+      child: GestureDetector(
+        onTap: status == MessageStatus.failed ? onRetry : null,
+        onLongPress: onLongPress,
+        child: bubble,
+      ),
     );
   }
 }

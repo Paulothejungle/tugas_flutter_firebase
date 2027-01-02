@@ -1,8 +1,9 @@
 import 'dart:async';
 import 'dart:math';
- 
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_firebase/api/api_service.dart';
 import 'package:flutter_firebase/models/chat.dart';
 import 'package:flutter_firebase/notification_service.dart';
@@ -38,11 +39,14 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> with WidgetsBindingObse
   static const _pollInterval = Duration(seconds: 5);
  
   final _input = TextEditingController();
+  final _inputFocus = FocusNode();
   final _scroll = ScrollController();
   final _random = Random();
- 
+
   /// Urut dari yang LAMA ke yang BARU
   final List<ChatMessage> _messages = [];
+  ChatMessage? _editingMessage;
+  bool _savingEdit = false;
   int _deliveredUpTo = 0;
   int _readUpTo = 0;
   bool _hasMore = false;
@@ -75,6 +79,7 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> with WidgetsBindingObse
     _pollTimer?.cancel();
     _pushSub?.cancel();
     _input.dispose();
+    _inputFocus.dispose();
     _scroll.dispose();
     super.dispose();
   }
@@ -224,8 +229,14 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> with WidgetsBindingObse
   Future<void> _send() async {
     final text = _input.text.trim();
     if (text.isEmpty) return;
+
+    if (_editingMessage != null) {
+      await _saveEdit(text);
+      return;
+    }
+
     _input.clear();
- 
+
     // 1. Tampilkan dulu (status 🕓) — tidak perlu menunggu server
     final pending = ChatMessage.pending(
       conversationId: widget.chatId,
@@ -235,6 +246,89 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> with WidgetsBindingObse
     setState(() => _messages.add(pending));
     _scrollToBottom();
     await _deliver(pending);
+  }
+
+  void _startEdit(ChatMessage message) {
+    setState(() {
+      _editingMessage = message;
+      _input.text = message.body;
+      _input.selection = TextSelection.collapsed(offset: message.body.length);
+    });
+    _inputFocus.requestFocus();
+  }
+
+  void _cancelEdit() {
+    setState(() {
+      _editingMessage = null;
+      _input.clear();
+    });
+  }
+
+  Future<void> _saveEdit(String newBody) async {
+    final editing = _editingMessage;
+    if (editing == null || editing.id == null || _savingEdit) return;
+
+    if (newBody == editing.body.trim()) {
+      _cancelEdit();
+      return;
+    }
+
+    setState(() => _savingEdit = true);
+    try {
+      final updated = await ApiService.editMessage(
+        widget.chatId,
+        editing.id!,
+        newBody,
+      );
+      if (!mounted) return;
+      setState(() {
+        final i = _messages.indexWhere((m) => m.id == updated.id);
+        if (i >= 0) _messages[i] = updated;
+        _editingMessage = null;
+        _input.clear();
+      });
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Gagal mengedit pesan: ${e.message}')),
+      );
+    } finally {
+      if (mounted) setState(() => _savingEdit = false);
+    }
+  }
+
+  void _showMessageActions(ChatMessage message) {
+    final canEdit = message.isMine && message.id != null;
+    showModalBottomSheet<void>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (canEdit)
+              ListTile(
+                leading: const Icon(Icons.edit_outlined),
+                title: const Text('Edit pesan'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _startEdit(message);
+                },
+              ),
+            ListTile(
+              leading: const Icon(Icons.copy),
+              title: const Text('Salin teks'),
+              onTap: () {
+                Navigator.pop(ctx);
+                Clipboard.setData(ClipboardData(text: message.body));
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Pesan disalin')),
+                );
+              },
+            ),
+          ],
+        ),
+      ),
+    );
   }
  
   /// 2. Kirim ke server. Berhasil → ganti dengan versi server. Gagal → status ⚠️.
@@ -338,6 +432,7 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> with WidgetsBindingObse
         message: m,
         status: m.isMine ? m.statusWith(deliveredUpTo: _deliveredUpTo, readUpTo: _readUpTo) : null,
         onRetry: () => _retry(m),
+        onLongPress: () => _showMessageActions(m),
       ));
     }
     if (_loadingOlder) {
@@ -358,44 +453,107 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> with WidgetsBindingObse
   }
  
   Widget _buildInput() {
+    final editing = _editingMessage;
     return SafeArea(
       top: false,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(6, 4, 6, 6),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            Expanded(
-              child: Container(
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(24),
-                ),
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: TextField(
-                  controller: _input,
-                  minLines: 1,
-                  maxLines: 5,
-                  maxLength: 2000,
-                  textCapitalization: TextCapitalization.sentences,
-                  decoration: const InputDecoration(
-                    hintText: 'Ketik pesan',
-                    border: InputBorder.none,
-                    counterText: '',
-                  ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (editing != null)
+            Container(
+              margin: const EdgeInsets.fromLTRB(8, 4, 8, 0),
+              padding: const EdgeInsets.fromLTRB(12, 8, 6, 8),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(14),
+                border: const Border(
+                  left: BorderSide(color: ChatColors.primary, width: 4),
                 ),
               ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Text(
+                          'Mengedit pesan',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                            color: ChatColors.primary,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          editing.body,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            color: Colors.black54,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.close, size: 20),
+                    tooltip: 'Batal edit',
+                    onPressed: _savingEdit ? null : _cancelEdit,
+                  ),
+                ],
+              ),
             ),
-            const SizedBox(width: 6),
-            FloatingActionButton.small(
-              heroTag: 'send',
-              backgroundColor: ChatColors.primary,
-              foregroundColor: Colors.white,
-              onPressed: _send,
-              child: const Icon(Icons.send),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(6, 4, 6, 6),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Expanded(
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(24),
+                    ),
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: TextField(
+                      controller: _input,
+                      focusNode: _inputFocus,
+                      minLines: 1,
+                      maxLines: 5,
+                      maxLength: 2000,
+                      textCapitalization: TextCapitalization.sentences,
+                      decoration: InputDecoration(
+                        hintText: editing != null ? 'Edit pesan' : 'Ketik pesan',
+                        border: InputBorder.none,
+                        counterText: '',
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                FloatingActionButton.small(
+                  heroTag: 'send',
+                  backgroundColor: ChatColors.primary,
+                  foregroundColor: Colors.white,
+                  onPressed: _savingEdit ? null : _send,
+                  child: _savingEdit
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                      : Icon(editing != null ? Icons.check : Icons.send),
+                ),
+              ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

@@ -53,11 +53,12 @@ class ChatMessage {
   /// ID buatan aplikasi → mencegah pesan dobel saat dikirim ulang
   final String? clientId;
   final DateTime createdAt;
+  final DateTime? editedAt;
   final bool isMine;
- 
+
   /// Hanya untuk pesan yang sedang/gagal dikirim (status lain dihitung dari server)
   final MessageStatus? localStatus;
- 
+
   const ChatMessage({
     this.id,
     required this.conversationId,
@@ -66,10 +67,13 @@ class ChatMessage {
     required this.body,
     this.clientId,
     required this.createdAt,
+    this.editedAt,
     required this.isMine,
     this.localStatus,
   });
- 
+
+  bool get isEdited => editedAt != null;
+
   factory ChatMessage.fromJson(Map<String, dynamic> json) => ChatMessage(
         id: json['id'] as int,
         conversationId: json['conversation_id'] as int,
@@ -78,6 +82,9 @@ class ChatMessage {
         body: json['body'] as String,
         clientId: json['client_id'] as String?,
         createdAt: DateTime.parse(json['created_at'] as String),
+        editedAt: json['edited_at'] == null
+            ? null
+            : DateTime.parse(json['edited_at'] as String),
         isMine: json['is_mine'] as bool? ?? false,
       );
  
@@ -97,14 +104,20 @@ class ChatMessage {
         localStatus: MessageStatus.sending,
       );
  
-  ChatMessage copyWith({MessageStatus? localStatus}) => ChatMessage(
+  ChatMessage copyWith({
+    String? body,
+    DateTime? editedAt,
+    MessageStatus? localStatus,
+  }) =>
+      ChatMessage(
         id: id,
         conversationId: conversationId,
         senderId: senderId,
         senderName: senderName,
-        body: body,
+        body: body ?? this.body,
         clientId: clientId,
         createdAt: createdAt,
+        editedAt: editedAt ?? this.editedAt,
         isMine: isMine,
         localStatus: localStatus,
       );

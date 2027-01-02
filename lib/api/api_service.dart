@@ -408,6 +408,24 @@ class ApiService {
     );
   }
 
+  /// PATCH /api/me/chats/{id}/messages/{messageId}
+  /// Edit isi pesan milik sendiri.
+  static Future<ChatMessage> editMessage(
+    int chatId,
+    int messageId,
+    String body,
+  ) async {
+    final json = await _send(
+      'PATCH',
+      '/me/chats/$chatId/messages/$messageId',
+      body: {'body': body},
+    );
+
+    return ChatMessage.fromJson(
+      json['data'] as Map<String, dynamic>,
+    );
+  }
+
   /// PATCH /api/me/chats/{id}/read
   /// Tandai seluruh pesan dalam chat sudah dibaca.
   static Future<void> markChatRead(int chatId) async {
