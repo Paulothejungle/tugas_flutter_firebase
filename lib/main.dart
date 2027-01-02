@@ -143,11 +143,19 @@ class _LoginScreenState extends State<LoginScreen> {
 
       // AuthWrapper otomatis mendeteksi perubahan status login.
     } on FirebaseAuthException catch (e) {
+      final message = _friendlyAuthError(e);
       if (mounted) {
         setState(() {
-          _errorMessage =
-              e.message ?? 'Terjadi kesalahan saat login.';
+          _errorMessage = message;
         });
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              content: Text(message),
+              backgroundColor: Colors.red.shade700,
+            ),
+          );
       }
     } catch (e) {
       if (mounted) {
@@ -162,6 +170,21 @@ class _LoginScreenState extends State<LoginScreen> {
         });
       }
     }
+  }
+
+  String _friendlyAuthError(FirebaseAuthException e) {
+    return switch (e.code) {
+      'invalid-credential' ||
+      'wrong-password' ||
+      'user-not-found' ||
+      'INVALID_LOGIN_CREDENTIALS' =>
+        'Email atau password salah. Silakan periksa kembali.',
+      'invalid-email' => 'Format email tidak valid.',
+      'user-disabled' => 'Akun ini telah dinonaktifkan.',
+      'too-many-requests' => 'Terlalu banyak percobaan login. Coba lagi nanti.',
+      'network-request-failed' => 'Tidak ada koneksi internet. Periksa jaringan Anda.',
+      _ => e.message ?? 'Terjadi kesalahan saat login.',
+    };
   }
 
   @override
@@ -183,12 +206,29 @@ class _LoginScreenState extends State<LoginScreen> {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             if (_errorMessage != null) ...[
-              Text(
-                _errorMessage!,
-                style: const TextStyle(
-                  color: Colors.red,
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Colors.red.shade50,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: Colors.red.shade200),
                 ),
-                textAlign: TextAlign.center,
+                child: Row(
+                  children: [
+                    Icon(Icons.error_outline, color: Colors.red.shade700),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        _errorMessage!,
+                        style: TextStyle(
+                          color: Colors.red.shade800,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
               const SizedBox(height: 16),
             ],
