@@ -1,0 +1,28 @@
+appId: com.example.flutter_firebase
+---
+- launchApp:
+    stopApp: false
+
+# Izinkan notifikasi jika dialog Android muncul
+- tapOn:
+    text: "Allow|Izinkan"
+    optional: true
+
+- assertVisible: "Login Firebase"
+
+# Login dengan akun uji
+- tapOn: "Email"
+- inputText: "rival@test.com"
+- tapOn: "Password"
+- inputText: "lolipop"
+- hideKeyboard
+- tapOn: "Login"
+
+# Tunggu sampai masuk ke Dashboard
+- extendedWaitUntil:
+    visible: "Dashboard"
+    timeout: 20000
+
+# Buka menu Chat
+- tapOn: "Chat"
+- assertVisible: "Chat"

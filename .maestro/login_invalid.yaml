@@ -1,0 +1,17 @@
+appId: com.example.flutter_firebase
+---
+- assertVisible: "Login Firebase"
+
+# Uji login dengan email & password yang salah
+- tapOn: "Email"
+- inputText: "salah@example.com"
+- tapOn: "Password"
+- inputText: "passwordsalah123"
+- hideKeyboard
+
+- tapOn: "Login"
+
+# Pastikan pesan error bahasa Indonesia muncul
+- extendedWaitUntil:
+    visible: "Email atau password salah. Silakan periksa kembali."
+    timeout: 15000
